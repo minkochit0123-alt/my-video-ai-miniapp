@@ -1,6 +1,72 @@
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
+const textPrompt = document.getElementById("text-prompt");
+const generateText = document.getElementById("generate-text");
+
+if (textPrompt && generateText) {
+  textPrompt.addEventListener("input", () => {
+    generateText.disabled = !textPrompt.value.trim();
+  });
+
+  generateText.addEventListener("click", async () => {
+    const prompt = textPrompt.value.trim();
+
+    if (!prompt) return;
+
+    generateText.disabled = true;
+    generateText.textContent = "Generating...";
+
+    try {
+      const data = await apiRequest("/api/generate/text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          template: "Text to Video"
+        })
+      });
+
+      statusText.textContent =
+        `Text video job #${data.job_id} queued. 1 credit charged.`;
+    } catch (error) {
+      statusText.textContent = "Generation failed: " + error.message;
+    } finally {
+      generateText.textContent = "Generate with LTX";
+      generateText.disabled = !textPrompt.value.trim();
+    }
+  });
+}
+
+
+const API_BASE = window.MY_VIDEO_AI_API_BASE || "";
+
+async function apiRequest(path, options = {}) {
+  if (!API_BASE) {
+    throw new Error("Backend URL is not configured yet.");
+  }
+
+  if (!tg?.initData) {
+    throw new Error("Please open My Video AI inside Telegram.");
+  }
+
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers: {
+      "X-Telegram-Init-Data": tg.initData,
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "API request failed.");
+  }
+
+  return data;
+}
+
 
 const templates = {
   anime: [
@@ -148,11 +214,37 @@ function updateGenerateButton() {
 
 photo.addEventListener("change", updateGenerateButton);
 
-generate.addEventListener("click", () => {
+generate.addEventListener("click", async () => {
   if (!selectedTemplate || !photo.files.length) return;
 
-  statusText.textContent =
-    "Template and photo selected. Telegram Bot connection is not configured yet.";
+  const [category, index] = selectedTemplate.split(":");
+  const template = templates[category]?.[Number(index)];
+
+  if (!template) {
+    statusText.textContent = "Please select a valid template.";
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("image", photo.files[0]);
+  formData.append("template", template);
+
+  generate.disabled = true;
+  generate.textContent = "Uploading...";
+
+  try {
+    const data = await apiRequest("/api/generate/image", {
+      method: "POST",
+      body: formData
+    });
+
+    statusText.textContent =
+      `Image video job #${data.job_id} queued. 1 credit charged.`;
+  } catch (error) {
+    statusText.textContent = "Generation failed: " + error.message;
+  } finally {
+    updateGenerateButton();
+  }
 });
 
 renderCategories();
@@ -184,26 +276,50 @@ document.getElementById("outfit-tool")?.addEventListener("click", () => {
   });
 });
 
-document.getElementById("history-tool")?.addEventListener("click", () => {
-  statusText.textContent =
-    "History: Telegram Bot connection is required.";
-  document.getElementById("upload-section").scrollIntoView({
-    behavior: "auto"
-  });
+document.getElementById("history-tool")?.addEventListener("click", async () => {
+  statusText.textContent = "Loading your video history...";
+
+  try {
+    const data = await apiRequest("/api/history");
+    const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+
+    if (!jobs.length) {
+      statusText.textContent = "No video jobs found yet.";
+      return;
+    }
+
+    statusText.textContent = jobs.map(job =>
+      `#${job.id} | ${job.template || job.job_type || "Video"} | ${job.status} | ${job.created_at || ""}`
+    ).join("\\n");
+  } catch (error) {
+    statusText.textContent = "History unavailable: " + error.message;
+  }
 });
 
 document.getElementById("balance-tool")?.addEventListener("click", async () => {
-  if (!tg?.initData) {
-    statusText.textContent =
-      "Telegram Login Required. Open My Video AI inside Telegram to view your live credits.";
-    return;
-  }
+  statusText.textContent = "Loading your credits...";
 
-  statusText.textContent =
-    "Live balance connection will be enabled after secure backend deployment.";
+  try {
+    const data = await apiRequest("/api/balance");
+    statusText.textContent = `Your current balance: ${data.credits} credits.`;
+
+    const creditsDisplay = document.getElementById("credits");
+    if (creditsDisplay) creditsDisplay.textContent = data.credits;
+  } catch (error) {
+    statusText.textContent = "Balance unavailable: " + error.message;
+  }
 });
 
-document.getElementById("profile-tool")?.addEventListener("click", () => {
-  statusText.textContent =
-    "Profile: Telegram account connection is required.";
+document.getElementById("profile-tool")?.addEventListener("click", async () => {
+  statusText.textContent = "Loading your profile...";
+
+  try {
+    const data = await apiRequest("/api/me");
+    const user = data.user || {};
+
+    statusText.textContent =
+      `Profile\\nName: ${user.first_name || "Telegram User"}\\nUsername: ${user.username ? "@" + user.username : "Not set"}\\nUser ID: ${user.id || "Unavailable"}`;
+  } catch (error) {
+    statusText.textContent = "Profile unavailable: " + error.message;
+  }
 });

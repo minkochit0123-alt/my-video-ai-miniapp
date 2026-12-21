@@ -75,11 +75,20 @@ if (window.location.search.includes("tgWebAppData=") ||
 </section>
 
 <section id="upload-section" class="upload-section">
-  <h2>Your Portrait</h2>
-  <p>Select a template first, then upload your photo.</p>
-  <input id="photo" type="file" accept="image/*">
+  <h2>Image to Video</h2>
+  <p>Select a template, then upload your photo.</p>
+  <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
   <button id="generate" disabled>Choose a Template First</button>
-  <p id="status"></p>
+
+  <div class="text-generation">
+    <h2>Text to Video</h2>
+    <p>Describe the video you want to create.</p>
+    <textarea id="text-prompt" maxlength="1000"
+      placeholder="Describe your video scene..."></textarea>
+    <button id="generate-text" disabled>Generate with LTX</button>
+  </div>
+
+  <p id="status" aria-live="polite"></p>
 </section>
 
 <section class="extra-section">
@@ -113,6 +122,9 @@ if (window.location.search.includes("tgWebAppData=") ||
   <a href="#profile-tool">👤<small>Profile</small></a>
 </nav>
 
+<script>
+  window.MY_VIDEO_AI_API_BASE = "https://harvey-suitable-eight-deemed.trycloudflare.com";
+</script>
 <script src="app.js"></script>
 </body>
 </html>
