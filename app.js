@@ -29,6 +29,7 @@ if (textPrompt && generateText) {
 
       statusText.textContent =
         `Text video job #${data.job_id} queued. 1 credit charged.`;
+      trackVideoJob(data.job_id);
     } catch (error) {
       statusText.textContent = "Generation failed: " + error.message;
     } finally {
@@ -40,6 +41,65 @@ if (textPrompt && generateText) {
 
 
 const API_BASE = window.MY_VIDEO_AI_API_BASE || "";
+
+async function trackVideoJob(jobId) {
+  const videoResult = document.getElementById("video-result");
+  const videoPlayer = document.getElementById("generated-video");
+  const downloadLink = document.getElementById("download-video");
+
+  statusText.textContent = `Video job #${jobId} is queued...`;
+
+  for (let attempt = 0; attempt < 120; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+
+    try {
+      const data = await apiRequest(`/api/jobs/${jobId}`);
+      const job = data.job;
+
+      if (job.status === "completed") {
+        const response = await fetch(`${API_BASE}/api/video/${jobId}`, {
+          headers: {
+            "X-Telegram-Init-Data": tg.initData
+          }
+        });
+
+        if (!response.ok) {
+          let errorData = {};
+          try { errorData = await response.json(); } catch (_) {}
+          throw new Error(errorData.error || "Could not load video.");
+        }
+
+        const videoBlob = await response.blob();
+
+        if (window.currentVideoObjectUrl) {
+          URL.revokeObjectURL(window.currentVideoObjectUrl);
+        }
+
+        window.currentVideoObjectUrl = URL.createObjectURL(videoBlob);
+        videoPlayer.src = window.currentVideoObjectUrl;
+        downloadLink.href = window.currentVideoObjectUrl;
+        videoResult.hidden = false;
+        statusText.textContent = `Video job #${jobId} completed!`;
+        return;
+      }
+
+      if (job.status === "failed") {
+        statusText.textContent =
+          `Video job #${jobId} failed: ${job.error || "Generation failed"}`;
+        return;
+      }
+
+      statusText.textContent =
+        `Video job #${jobId}: ${job.status}...`;
+    } catch (error) {
+      statusText.textContent =
+        `Checking video job #${jobId}: ${error.message}`;
+    }
+  }
+
+  statusText.textContent =
+    `Job #${jobId} is taking longer. Check History later.`;
+}
 
 async function apiRequest(path, options = {}) {
   if (!API_BASE) {
@@ -240,6 +300,7 @@ generate.addEventListener("click", async () => {
 
     statusText.textContent =
       `Image video job #${data.job_id} queued. 1 credit charged.`;
+    trackVideoJob(data.job_id);
   } catch (error) {
     statusText.textContent = "Generation failed: " + error.message;
   } finally {
