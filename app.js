@@ -381,7 +381,7 @@ document.getElementById("history-tool")?.addEventListener("click", async () => {
         `#${job.id} | ${job.template || job.job_type || "Video"} | ${job.status}`;
       item.appendChild(title);
 
-      if (job.status === "completed") {
+      if (["completed", "wan_success", "ltx_success"].includes(job.status)) {
         const play = document.createElement("button");
         play.textContent = "Play Video";
         play.addEventListener("click", async () => {
@@ -412,6 +412,7 @@ document.getElementById("history-tool")?.addEventListener("click", async () => {
             const videoResult = document.getElementById("video-result");
             const videoPlayer = document.getElementById("generated-video");
             videoPlayer.src = window.currentVideoObjectUrl;
+            document.getElementById("download-video").href = window.currentVideoObjectUrl;
             videoResult.hidden = false;
             videoResult.scrollIntoView({ behavior: "smooth", block: "center" });
             videoPlayer.play().catch(() => {});
