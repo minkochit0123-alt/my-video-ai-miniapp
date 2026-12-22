@@ -364,9 +364,72 @@ document.getElementById("history-tool")?.addEventListener("click", async () => {
       return;
     }
 
-    statusText.textContent = jobs.map(job =>
-      `#${job.id} | ${job.template || job.job_type || "Video"} | ${job.status} | ${job.created_at || ""}`
-    ).join("\\n");
+    statusText.textContent = "";
+
+    const historyBox = document.createElement("div");
+    historyBox.style.whiteSpace = "pre-wrap";
+
+    for (const job of jobs) {
+      const item = document.createElement("div");
+      item.style.padding = "12px";
+      item.style.margin = "8px 0";
+      item.style.border = "1px solid #888";
+      item.style.borderRadius = "10px";
+
+      const title = document.createElement("p");
+      title.textContent =
+        `#${job.id} | ${job.template || job.job_type || "Video"} | ${job.status}`;
+      item.appendChild(title);
+
+      if (job.status === "completed") {
+        const play = document.createElement("button");
+        play.textContent = "Play Video";
+        play.addEventListener("click", async () => {
+          play.disabled = true;
+          play.textContent = "Loading video...";
+
+          try {
+            const response = await fetch(`${API_BASE}/api/video/${job.id}`, {
+              headers: {
+                "X-Telegram-Init-Data": tg.initData
+              }
+            });
+
+            if (!response.ok) {
+              let err = {};
+              try { err = await response.json(); } catch (_) {}
+              throw new Error(err.error || "Could not load video.");
+            }
+
+            const blob = await response.blob();
+
+            if (window.currentVideoObjectUrl) {
+              URL.revokeObjectURL(window.currentVideoObjectUrl);
+            }
+
+            window.currentVideoObjectUrl = URL.createObjectURL(blob);
+
+            const videoResult = document.getElementById("video-result");
+            const videoPlayer = document.getElementById("generated-video");
+            videoPlayer.src = window.currentVideoObjectUrl;
+            videoResult.hidden = false;
+            videoResult.scrollIntoView({ behavior: "smooth", block: "center" });
+            videoPlayer.play().catch(() => {});
+            statusText.textContent = `Playing history video #${job.id}`;
+          } catch (error) {
+            statusText.textContent = "History video error: " + error.message;
+          } finally {
+            play.disabled = false;
+            play.textContent = "Play Video";
+          }
+        });
+        item.appendChild(play);
+      }
+
+      historyBox.appendChild(item);
+    }
+
+    document.getElementById("upload-section").appendChild(historyBox);
   } catch (error) {
     statusText.textContent = "History unavailable: " + error.message;
   }
