@@ -43,18 +43,17 @@ if (textPrompt && generateText) {
 const API_BASE = window.MY_VIDEO_AI_API_BASE || "";
 
 document.getElementById("download-video")?.addEventListener("click", (event) => {
-  event.preventDefault();
-
   const videoUrl = window.currentVideoObjectUrl;
   if (!videoUrl) {
+    event.preventDefault();
     statusText.textContent = "Video is not ready.";
     return;
   }
 
-  const opened = window.open(videoUrl, "_blank");
-  if (!opened) {
-    statusText.textContent = "Could not open video. Use the video player's menu.";
-  }
+  const link = event.currentTarget;
+  link.href = videoUrl;
+  link.download = "my-video-ai.mp4";
+  statusText.textContent = "Opening video download...";
 });
 
 async function trackVideoJob(jobId) {
